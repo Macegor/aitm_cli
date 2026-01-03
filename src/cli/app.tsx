@@ -155,11 +155,12 @@ export default function App({ command = 'view', args = [] }: AppProps) {
             AITM Task Tracker
           </Text>
           <Text>Команды:</Text>
-          <Text>  aitm list      - Список задач</Text>
-          <Text>  aitm view [id] - Просмотр задачи</Text>
-          <Text>  aitm add       - Создать задачу</Text>
-          <Text>  aitm search    - Поиск задач</Text>
-          <Text>  aitm tags      - Управление тегами</Text>
+          <Text>  aitm list         - Список задач</Text>
+          <Text>  aitm view [id]   - Просмотр задачи</Text>
+          <Text>  aitm add          - Создать задачу</Text>
+          <Text>  aitm search      - Поиск задач</Text>
+          <Text>  aitm tags         - Управление тегами</Text>
+          <Text>  aitm updaterules  - Обновить правила и промпты</Text>
         </Box>
       );
   }

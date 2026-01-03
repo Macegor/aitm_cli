@@ -29,6 +29,7 @@ export default function TaskDetails({
 }: TaskDetailsProps) {
   const [task, setTask] = useState<Task | null>(null);
   const [tags, setTags] = useState<Tag[]>([]);
+  const [historyTagsMap, setHistoryTagsMap] = useState<Map<number, Tag>>(new Map());
   const [loading, setLoading] = useState(true);
   const [historyPage, setHistoryPage] = useState(1);
   
@@ -63,6 +64,26 @@ export default function TaskDetails({
           setTags(tagData);
         } else {
           setTags([]);
+        }
+        
+        // Собираем все уникальные tagIds из истории
+        const uniqueTagIds = new Set(
+          taskData.history.flatMap((entry) => entry.tagIds || [])
+        );
+        
+        // Загружаем теги истории, если они есть
+        if (uniqueTagIds.size > 0) {
+          const historyTags = await tagService.resolveTagIds(
+            aitmPath,
+            Array.from(uniqueTagIds)
+          );
+          // Создаем Map для быстрого поиска тега по ID
+          const tagsMap = new Map<number, Tag>(
+            historyTags.map((t) => [t.id, t])
+          );
+          setHistoryTagsMap(tagsMap);
+        } else {
+          setHistoryTagsMap(new Map());
         }
       }
     } catch (error) {
@@ -222,6 +243,16 @@ export default function TaskDetails({
                     {new Date(entry.timestamp).toLocaleString('ru-RU')}
                   </Text>
                   <Text>{entry.text}</Text>
+                  {entry.tagIds && entry.tagIds.length > 0 && (() => {
+                    const entryTags = entry.tagIds
+                      .map((id) => historyTagsMap.get(id))
+                      .filter((tag): tag is Tag => tag !== undefined);
+                    return entryTags.length > 0 ? (
+                      <Text dimColor>
+                        Теги: {entryTags.map((t) => t.name).join(', ')}
+                      </Text>
+                    ) : null;
+                  })()}
                   {entry.files.length > 0 && (
                     <Text dimColor>
                       Файлы: {entry.files.map((f) => f.path).join(', ')}

@@ -81,3 +81,17 @@ export function getTaskPath(aitmPath: string, taskId: number): string {
   return join(aitmPath, 'tasks', `${taskId}.json`);
 }
 
+/**
+ * Получает абсолютный путь к папке prompts/ пакета
+ * Использует fileURLToPath(import.meta.url) для определения местоположения текущего модуля
+ * и dirname для получения корня пакета
+ * @returns абсолютный путь к папке prompts/ пакета
+ */
+export function getPackagePromptsPath(): string {
+  const currentFile = fileURLToPath(import.meta.url);
+  const currentDir = dirname(currentFile);
+  // Определяем корень пакета (на уровень выше от src/utils)
+  const packageRoot = dirname(dirname(currentDir));
+  return join(packageRoot, 'prompts');
+}
+
