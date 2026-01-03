@@ -1,13 +1,18 @@
 /**
  * Компонент детального просмотра задачи
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Box, Text, useInput } from 'ink';
 import * as taskService from '../../services/task-service.js';
 import * as tagService from '../../services/tag-service.js';
 import { Task } from '../../models/task.js';
 import { Tag } from '../../models/tag.js';
 import { normalizeInput } from '../../utils/keyboard-mapper.js';
+
+/**
+ * Количество записей истории на одной странице
+ */
+const HISTORY_PER_PAGE = 10;
 
 interface TaskDetailsProps {
   aitmPath: string;
@@ -25,9 +30,26 @@ export default function TaskDetails({
   const [task, setTask] = useState<Task | null>(null);
   const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(true);
+  const [historyPage, setHistoryPage] = useState(1);
+  
+  // Используем ref для хранения актуального значения task
+  // чтобы useInput всегда имел доступ к последней версии
+  const taskRef = useRef<Task | null>(null);
+  taskRef.current = task;
+  
+  // Вычисляем totalHistoryPages и сохраняем в ref для использования в useInput
+  // Ref обновляется при каждом рендере, обеспечивая актуальное значение в обработчике
+  const totalHistoryPagesRef = useRef(1);
+  if (task && task.history.length > 0) {
+    totalHistoryPagesRef.current = Math.ceil(task.history.length / HISTORY_PER_PAGE);
+  } else {
+    totalHistoryPagesRef.current = 1;
+  }
 
   useEffect(() => {
     loadTask();
+    // Сбрасываем страницу истории при смене задачи
+    setHistoryPage(1);
   }, [aitmPath, taskId]);
 
   async function loadTask() {
@@ -54,6 +76,30 @@ export default function TaskDetails({
     const normalizedInput = normalizeInput(input);
     if (normalizedInput === 'q' || key.escape) {
       onBack();
+    } else if (key.leftArrow) {
+      // Навигация на предыдущую страницу истории (←)
+      // Используем taskRef для получения актуального значения task
+      const currentTask = taskRef.current;
+      console.log('[LEFT] currentTask:', currentTask ? `history=${currentTask.history.length}` : 'null', 'historyPage:', historyPage, 'totalPages:', totalHistoryPagesRef.current);
+      if (currentTask && currentTask.history.length > 0) {
+        setHistoryPage((prev) => {
+          const newPage = Math.max(1, prev - 1);
+          console.log('[LEFT] setHistoryPage:', prev, '→', newPage);
+          return newPage;
+        });
+      }
+    } else if (key.rightArrow) {
+      // Навигация на следующую страницу истории (→)
+      // Используем taskRef для получения актуального значения task
+      const currentTask = taskRef.current;
+      console.log('[RIGHT] currentTask:', currentTask ? `history=${currentTask.history.length}` : 'null', 'historyPage:', historyPage, 'totalPages:', totalHistoryPagesRef.current);
+      if (currentTask && currentTask.history.length > 0) {
+        setHistoryPage((prev) => {
+          const newPage = Math.min(totalHistoryPagesRef.current, prev + 1);
+          console.log('[RIGHT] setHistoryPage:', prev, '→', newPage);
+          return newPage;
+        });
+      }
     } else if (normalizedInput === 'e') {
       onEdit(taskId);
     }
@@ -157,30 +203,48 @@ export default function TaskDetails({
             ))}
           </Box>
         )}
-        {task.history.length > 0 && (
-          <Box marginTop={1} flexDirection="column">
-            <Text bold>История ({task.history.length} записей):</Text>
-            {task.history.slice(-5).reverse().map((entry, idx) => (
-              <Box key={idx} marginTop={1} paddingLeft={2} borderStyle="single">
-                <Text dimColor>
-                  {entry.agentType ? `[${agentTypeLabels[entry.agentType] || entry.agentType}] ` : ''}
-                  {new Date(entry.timestamp).toLocaleString('ru-RU')}
-                </Text>
-                <Text>{entry.text}</Text>
-                {entry.files.length > 0 && (
+        {task.history.length > 0 && (() => {
+          const totalPages = Math.ceil(task.history.length / HISTORY_PER_PAGE);
+          const reversedHistory = [...task.history].reverse();
+          const startIndex = (historyPage - 1) * HISTORY_PER_PAGE;
+          const endIndex = startIndex + HISTORY_PER_PAGE;
+          const currentPageHistory = reversedHistory.slice(startIndex, endIndex);
+
+          return (
+            <Box marginTop={1} flexDirection="column">
+              <Text bold>
+                История ({task.history.length} {task.history.length === 1 ? 'запись' : task.history.length < 5 ? 'записи' : 'записей'}, страница {historyPage} из {totalPages}):
+              </Text>
+              {currentPageHistory.map((entry, idx) => (
+                <Box key={idx} marginTop={1} paddingLeft={2} borderStyle="single">
                   <Text dimColor>
-                    Файлы: {entry.files.map((f) => f.path).join(', ')}
+                    {entry.agentType ? `[${agentTypeLabels[entry.agentType] || entry.agentType}] ` : ''}
+                    {new Date(entry.timestamp).toLocaleString('ru-RU')}
                   </Text>
-                )}
-              </Box>
-            ))}
-          </Box>
-        )}
+                  <Text>{entry.text}</Text>
+                  {entry.files.length > 0 && (
+                    <Text dimColor>
+                      Файлы: {entry.files.map((f) => f.path).join(', ')}
+                    </Text>
+                  )}
+                </Box>
+              ))}
+              {totalPages > 1 && (
+                <Box marginTop={1}>
+                  <Text dimColor>
+                    Используйте ← → для навигации по страницам
+                  </Text>
+                </Box>
+              )}
+            </Box>
+          );
+        })()}
       </Box>
 
       <Box marginTop={1} paddingX={1}>
         <Text dimColor>
           Горячие клавиши: e(у) - редактировать, q(й) - назад
+          {task && task.history.length > 0 && ', ← → - навигация по истории'}
         </Text>
       </Box>
     </Box>
