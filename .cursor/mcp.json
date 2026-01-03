@@ -1,0 +1,10 @@
+{
+    "mcpServers": {
+      "aitm": {
+        "command": "aitm-mcp",
+        "env": {
+          "TASKS_DIR": "/Users/macegor/aitm_cli/.aitm"
+        }
+      }
+    }
+  }
