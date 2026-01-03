@@ -113,7 +113,7 @@ export const updateTaskTool: Tool = {
  */
 export const getTaskTool: Tool = {
   name: 'get_task',
-  description: 'Получает задачу по ID',
+  description: 'Получает задачу по ID (без истории). Для получения истории используйте get_task_history.',
   inputSchema: {
     type: 'object',
     properties: {

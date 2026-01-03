@@ -145,16 +145,68 @@ export async function updateTask(
 }
 
 /**
- * Получает задачу по ID
+ * Получает задачу по ID (без истории)
  * @param aitmPath - путь к папке .aitm
  * @param taskId - ID задачи
- * @returns задача или null
+ * @returns задача без поля history или null
  */
 export async function getTask(
   aitmPath: string,
   taskId: number
+): Promise<Omit<Task, 'history'> | null> {
+  const task = await jsonStorage.readTask(aitmPath, taskId);
+  if (!task) {
+    return null;
+  }
+  
+  // Создаем копию задачи без поля history
+  const { history, ...taskWithoutHistory } = task;
+  return taskWithoutHistory;
+}
+
+/**
+ * Получает полную задачу по ID (с историей) - для внутреннего использования
+ * @param aitmPath - путь к папке .aitm
+ * @param taskId - ID задачи
+ * @returns полная задача с историей или null
+ */
+export async function getTaskWithHistory(
+  aitmPath: string,
+  taskId: number
 ): Promise<Task | null> {
   return await jsonStorage.readTask(aitmPath, taskId);
+}
+
+/**
+ * Получает историю задачи с пагинацией
+ * @param aitmPath - путь к папке .aitm
+ * @param taskId - ID задачи
+ * @param offset - смещение для пагинации (по умолчанию 0)
+ * @param limit - количество записей на странице (по умолчанию 50)
+ * @returns объект с пагинированной историей
+ */
+export async function getTaskHistory(
+  aitmPath: string,
+  taskId: number,
+  offset: number = 0,
+  limit: number = 50
+): Promise<{ entries: Task['history']; total: number; offset: number; limit: number }> {
+  const task = await jsonStorage.readTask(aitmPath, taskId);
+  if (!task) {
+    throw new Error(`Задача с ID ${taskId} не найдена`);
+  }
+
+  const total = task.history.length;
+  const startIndex = Math.max(0, offset);
+  const endIndex = Math.min(total, startIndex + limit);
+  const paginatedHistory = task.history.slice(startIndex, endIndex);
+
+  return {
+    entries: paginatedHistory,
+    total,
+    offset: startIndex,
+    limit,
+  };
 }
 
 /**

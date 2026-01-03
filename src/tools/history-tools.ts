@@ -63,13 +63,23 @@ export const addHistoryEntryTool: Tool = {
  */
 export const getTaskHistoryTool: Tool = {
   name: 'get_task_history',
-  description: 'Получает историю задачи',
+  description: 'Получает историю задачи с поддержкой пагинации',
   inputSchema: {
     type: 'object',
     properties: {
       taskId: {
         type: 'number',
         description: 'ID задачи',
+      },
+      offset: {
+        type: 'number',
+        description: 'Смещение для пагинации (по умолчанию 0)',
+        minimum: 0,
+      },
+      limit: {
+        type: 'number',
+        description: 'Количество записей на странице (по умолчанию 50)',
+        minimum: 1,
       },
     },
     required: ['taskId'],
@@ -143,7 +153,7 @@ export async function handleHistoryTool(
         files?: Array<{ path: string; comment: string }>;
       };
 
-      const task = await taskService.getTask(aitmPath, taskId);
+      const task = await taskService.getTaskWithHistory(aitmPath, taskId);
       if (!task) {
         throw new Error(`Задача с ID ${taskId} не найдена`);
       }
@@ -170,15 +180,24 @@ export async function handleHistoryTool(
     }
 
     case 'get_task_history': {
-      const { taskId } = args as { taskId: number };
-      const task = await taskService.getTask(aitmPath, taskId);
+      const { taskId, offset = 0, limit = 50 } = args as {
+        taskId: number;
+        offset?: number;
+        limit?: number;
+      };
+      const task = await taskService.getTaskWithHistory(aitmPath, taskId);
       if (!task) {
         throw new Error(`Задача с ID ${taskId} не найдена`);
       }
 
+      const total = task.history.length;
+      const startIndex = Math.max(0, offset);
+      const endIndex = Math.min(total, startIndex + limit);
+      const paginatedHistory = task.history.slice(startIndex, endIndex);
+
       // Разрешаем имена тегов для каждой записи истории
       const historyWithTagNames = await Promise.all(
-        task.history.map(async (entry) => {
+        paginatedHistory.map(async (entry) => {
           const tagNames = await tagService.resolveTagNames(aitmPath, entry.tagIds);
           return {
             ...entry,
@@ -187,7 +206,12 @@ export async function handleHistoryTool(
         })
       );
 
-      return historyWithTagNames;
+      return {
+        entries: historyWithTagNames,
+        total,
+        offset: startIndex,
+        limit,
+      };
     }
 
     case 'update_history_entry': {
@@ -200,7 +224,7 @@ export async function handleHistoryTool(
         files?: Array<{ path: string; comment: string }>;
       };
 
-      const task = await taskService.getTask(aitmPath, taskId);
+      const task = await taskService.getTaskWithHistory(aitmPath, taskId);
       if (!task) {
         throw new Error(`Задача с ID ${taskId} не найдена`);
       }

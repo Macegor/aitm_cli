@@ -6,6 +6,7 @@ import { Box, Text, useInput } from 'ink';
 import * as taskService from '../../services/task-service.js';
 import * as tagService from '../../services/tag-service.js';
 import { Task } from '../../models/task.js';
+import { HistoryEntry } from '../../models/history.js';
 import { Tag } from '../../models/tag.js';
 import { normalizeInput } from '../../utils/keyboard-mapper.js';
 
@@ -27,22 +28,24 @@ export default function TaskDetails({
   onBack,
   onEdit,
 }: TaskDetailsProps) {
-  const [task, setTask] = useState<Task | null>(null);
+  const [task, setTask] = useState<Omit<Task, 'history'> | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
   const [tags, setTags] = useState<Tag[]>([]);
   const [historyTagsMap, setHistoryTagsMap] = useState<Map<number, Tag>>(new Map());
   const [loading, setLoading] = useState(true);
   const [historyPage, setHistoryPage] = useState(1);
   
-  // Используем ref для хранения актуального значения task
+  // Используем ref для хранения актуального значения historyTotal
   // чтобы useInput всегда имел доступ к последней версии
-  const taskRef = useRef<Task | null>(null);
-  taskRef.current = task;
+  const historyTotalRef = useRef(0);
+  historyTotalRef.current = historyTotal;
   
   // Вычисляем totalHistoryPages и сохраняем в ref для использования в useInput
   // Ref обновляется при каждом рендере, обеспечивая актуальное значение в обработчике
   const totalHistoryPagesRef = useRef(1);
-  if (task && task.history.length > 0) {
-    totalHistoryPagesRef.current = Math.ceil(task.history.length / HISTORY_PER_PAGE);
+  if (historyTotal > 0) {
+    totalHistoryPagesRef.current = Math.ceil(historyTotal / HISTORY_PER_PAGE);
   } else {
     totalHistoryPagesRef.current = 1;
   }
@@ -65,27 +68,8 @@ export default function TaskDetails({
         } else {
           setTags([]);
         }
-        
-        // Собираем все уникальные tagIds из истории
-        const uniqueTagIds = new Set(
-          taskData.history.flatMap((entry) => entry.tagIds || [])
-        );
-        
-        // Загружаем теги истории, если они есть
-        if (uniqueTagIds.size > 0) {
-          const historyTags = await tagService.resolveTagIds(
-            aitmPath,
-            Array.from(uniqueTagIds)
-          );
-          // Создаем Map для быстрого поиска тега по ID
-          const tagsMap = new Map<number, Tag>(
-            historyTags.map((t) => [t.id, t])
-          );
-          setHistoryTagsMap(tagsMap);
-        } else {
-          setHistoryTagsMap(new Map());
-        }
       }
+      await loadHistory();
     } catch (error) {
       console.error('Ошибка загрузки задачи:', error);
     } finally {
@@ -93,16 +77,58 @@ export default function TaskDetails({
     }
   }
 
+  async function loadHistory() {
+    try {
+      const offset = (historyPage - 1) * HISTORY_PER_PAGE;
+      const historyData = await taskService.getTaskHistory(
+        aitmPath,
+        taskId,
+        offset,
+        HISTORY_PER_PAGE
+      );
+      setHistory(historyData.entries);
+      setHistoryTotal(historyData.total);
+
+      // Собираем все уникальные tagIds из истории
+      const uniqueTagIds = new Set(
+        historyData.entries.flatMap((entry) => entry.tagIds || [])
+      );
+
+      // Загружаем теги истории, если они есть
+      if (uniqueTagIds.size > 0) {
+        const historyTags = await tagService.resolveTagIds(
+          aitmPath,
+          Array.from(uniqueTagIds)
+        );
+        // Создаем Map для быстрого поиска тега по ID
+        const tagsMap = new Map<number, Tag>(
+          historyTags.map((t) => [t.id, t])
+        );
+        setHistoryTagsMap(tagsMap);
+      } else {
+        setHistoryTagsMap(new Map());
+      }
+    } catch (error) {
+      console.error('Ошибка загрузки истории:', error);
+    }
+  }
+
+  useEffect(() => {
+    if (task) {
+      loadHistory();
+    }
+  }, [historyPage, task]);
+
   useInput((input, key) => {
     const normalizedInput = normalizeInput(input);
     if (normalizedInput === 'q' || key.escape) {
       onBack();
     } else if (key.leftArrow) {
       // Навигация на предыдущую страницу истории (←)
-      // Используем taskRef для получения актуального значения task
-      const currentTask = taskRef.current;
-      console.log('[LEFT] currentTask:', currentTask ? `history=${currentTask.history.length}` : 'null', 'historyPage:', historyPage, 'totalPages:', totalHistoryPagesRef.current);
-      if (currentTask && currentTask.history.length > 0) {
+      // Используем historyTotalRef для получения актуального значения
+      const total = historyTotalRef.current;
+      console.log('[LEFT] historyTotal:', total, 'historyPage:', historyPage, 'totalPages:', totalHistoryPagesRef.current);
+      if (total > 0) {
         setHistoryPage((prev) => {
           const newPage = Math.max(1, prev - 1);
           console.log('[LEFT] setHistoryPage:', prev, '→', newPage);
@@ -111,10 +137,10 @@ export default function TaskDetails({
       }
     } else if (key.rightArrow) {
       // Навигация на следующую страницу истории (→)
-      // Используем taskRef для получения актуального значения task
-      const currentTask = taskRef.current;
-      console.log('[RIGHT] currentTask:', currentTask ? `history=${currentTask.history.length}` : 'null', 'historyPage:', historyPage, 'totalPages:', totalHistoryPagesRef.current);
-      if (currentTask && currentTask.history.length > 0) {
+      // Используем historyTotalRef для получения актуального значения
+      const total = historyTotalRef.current;
+      console.log('[RIGHT] historyTotal:', total, 'historyPage:', historyPage, 'totalPages:', totalHistoryPagesRef.current);
+      if (total > 0) {
         setHistoryPage((prev) => {
           const newPage = Math.min(totalHistoryPagesRef.current, prev + 1);
           console.log('[RIGHT] setHistoryPage:', prev, '→', newPage);
@@ -224,19 +250,16 @@ export default function TaskDetails({
             ))}
           </Box>
         )}
-        {task.history.length > 0 && (() => {
-          const totalPages = Math.ceil(task.history.length / HISTORY_PER_PAGE);
-          const reversedHistory = [...task.history].reverse();
-          const startIndex = (historyPage - 1) * HISTORY_PER_PAGE;
-          const endIndex = startIndex + HISTORY_PER_PAGE;
-          const currentPageHistory = reversedHistory.slice(startIndex, endIndex);
+        {history.length > 0 && (() => {
+          const totalPages = Math.ceil(historyTotal / HISTORY_PER_PAGE);
+          const reversedHistory = [...history].reverse();
 
           return (
             <Box marginTop={1} flexDirection="column">
               <Text bold>
-                История ({task.history.length} {task.history.length === 1 ? 'запись' : task.history.length < 5 ? 'записи' : 'записей'}, страница {historyPage} из {totalPages}):
+                История ({historyTotal} {historyTotal === 1 ? 'запись' : historyTotal < 5 ? 'записи' : 'записей'}, страница {historyPage} из {totalPages}):
               </Text>
-              {currentPageHistory.map((entry, idx) => (
+              {reversedHistory.map((entry, idx) => (
                 <Box key={idx} marginTop={1} paddingLeft={2} borderStyle="single">
                   <Text dimColor>
                     {entry.agentType ? `[${agentTypeLabels[entry.agentType] || entry.agentType}] ` : ''}
@@ -275,10 +298,11 @@ export default function TaskDetails({
       <Box marginTop={1} paddingX={1}>
         <Text dimColor>
           Горячие клавиши: e(у) - редактировать, q(й) - назад
-          {task && task.history.length > 0 && ', ← → - навигация по истории'}
+          {historyTotal > 0 && ', ← → - навигация по истории'}
         </Text>
       </Box>
     </Box>
   );
 }
+
 

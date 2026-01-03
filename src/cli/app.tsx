@@ -155,6 +155,7 @@ export default function App({ command = 'view', args = [] }: AppProps) {
             AITM Task Tracker
           </Text>
           <Text>Команды:</Text>
+          <Text>  aitm init         - Инициализация проекта AITM</Text>
           <Text>  aitm list         - Список задач</Text>
           <Text>  aitm view [id]   - Просмотр задачи</Text>
           <Text>  aitm add          - Создать задачу</Text>
