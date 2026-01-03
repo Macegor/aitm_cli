@@ -36,9 +36,6 @@ aitm search [query]
 
 # Управление тегами
 aitm tags
-
-# Канбан-доска
-aitm kanban
 ```
 
 ### MCP сервер

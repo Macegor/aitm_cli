@@ -6,6 +6,7 @@ import { Box, Text, useInput } from 'ink';
 import SelectInput from 'ink-select-input';
 import * as tagService from '../../services/tag-service.js';
 import { Tag } from '../../models/tag.js';
+import { normalizeInput } from '../../utils/keyboard-mapper.js';
 
 interface TagManagerProps {
   aitmPath: string;
@@ -33,7 +34,8 @@ export default function TagManager({ aitmPath, onBack }: TagManagerProps) {
   }
 
   useInput((input, key) => {
-    if (input === 'q' || key.escape) {
+    const normalizedInput = normalizeInput(input);
+    if (normalizedInput === 'q' || key.escape) {
       onBack();
     }
   });
@@ -74,7 +76,7 @@ export default function TagManager({ aitmPath, onBack }: TagManagerProps) {
       )}
 
       <Box marginTop={1} paddingX={1}>
-        <Text dimColor>q - назад</Text>
+        <Text dimColor>q(й) - назад</Text>
       </Box>
     </Box>
   );

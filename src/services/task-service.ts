@@ -50,6 +50,8 @@ export async function createTask(
     title: data.title || '',
     description: data.description || '',
     status: data.status || 'Запланирована',
+    priority: data.priority !== undefined ? data.priority : 4,
+    parentTaskId: data.parentTaskId,
     tagIds,
     subtasks: data.subtasks || [],
     history: data.history || [],
@@ -61,6 +63,21 @@ export async function createTask(
   await jsonStorage.writeTask(aitmPath, task);
   await indexStorage.updateIndexEntry(aitmPath, task);
 
+  // Если это подзадача, обновляем родительскую задачу
+  if (data.parentTaskId) {
+    const parentTask = await jsonStorage.readTask(aitmPath, data.parentTaskId);
+    if (parentTask) {
+      // Добавляем подзадачу в массив subtasks родительской задачи
+      const updatedSubtasks = [
+        ...parentTask.subtasks,
+        { id: newId, title: task.title },
+      ];
+      await updateTask(aitmPath, data.parentTaskId, {
+        subtasks: updatedSubtasks,
+      });
+    }
+  }
+
   return task;
 }
 
@@ -68,13 +85,18 @@ export async function createTask(
  * Обновляет задачу
  * @param aitmPath - путь к папке .aitm
  * @param taskId - ID задачи
- * @param updates - обновления
+ * @param updates - обновления (history, files, subtasks управляются только через специальные MCP инструменты)
  * @returns обновленная задача
  */
 export async function updateTask(
   aitmPath: string,
   taskId: number,
-  updates: Partial<Omit<Task, 'id' | 'createdAt'>> & { updatedAt?: string }
+  updates: Partial<Omit<Task, 'id' | 'createdAt' | 'history' | 'files' | 'subtasks'>> & { 
+    updatedAt?: string;
+    history?: Task['history']; // Разрешаем обновление только через специальные инструменты
+    files?: Task['files']; // Разрешаем обновление только через специальные инструменты
+    subtasks?: Task['subtasks']; // Разрешаем обновление только через специальные инструменты
+  }
 ): Promise<Task> {
   const existingTask = await jsonStorage.readTask(aitmPath, taskId);
   if (!existingTask) {
@@ -101,10 +123,18 @@ export async function updateTask(
     }
   }
 
+  // Защищаем history, files, subtasks от случайного изменения
+  // Эти поля обновляются только через специальные MCP инструменты
   const updatedTask: Task = {
     ...existingTask,
     ...updates,
     tagIds: newTagIds,
+    // Устанавливаем priority по умолчанию для обратной совместимости
+    priority: updates.priority !== undefined ? updates.priority : (existingTask.priority || 4),
+    // Явно сохраняем защищенные поля, если они не переданы явно
+    history: updates.history !== undefined ? updates.history : existingTask.history,
+    files: updates.files !== undefined ? updates.files : existingTask.files,
+    subtasks: updates.subtasks !== undefined ? updates.subtasks : existingTask.subtasks,
     updatedAt: updates.updatedAt || new Date().toISOString(),
   };
 
@@ -154,15 +184,18 @@ export async function deleteTask(aitmPath: string, taskId: number): Promise<void
  * Получает список задач с фильтрами
  * @param aitmPath - путь к папке .aitm
  * @param filters - фильтры
- * @returns массив задач
+ * @returns массив задач (иерархически: родительские задачи, затем их подзадачи)
  */
 export async function listTasks(
   aitmPath: string,
   filters?: TaskFilters
 ): Promise<Task[]> {
   const taskIds = await jsonStorage.listTaskFiles(aitmPath);
-  const tasks: Task[] = [];
+  const allTasks: Task[] = [];
+  const parentTasks: Task[] = [];
+  const subtasksMap = new Map<number, Task[]>(); // parentTaskId -> subtasks[]
 
+  // Собираем все задачи
   for (const taskId of taskIds) {
     const task = await jsonStorage.readTask(aitmPath, taskId);
     if (!task) continue;
@@ -183,10 +216,38 @@ export async function listTasks(
       }
     }
 
-    tasks.push(task);
+    allTasks.push(task);
   }
 
-  return tasks;
+  // Разделяем на родительские и подзадачи
+  for (const task of allTasks) {
+    if (task.parentTaskId) {
+      // Это подзадача
+      const parentId = task.parentTaskId;
+      if (!subtasksMap.has(parentId)) {
+        subtasksMap.set(parentId, []);
+      }
+      subtasksMap.get(parentId)!.push(task);
+    } else {
+      // Это родительская задача
+      parentTasks.push(task);
+    }
+  }
+
+  // Сортируем родительские задачи по ID
+  parentTasks.sort((a, b) => a.id - b.id);
+
+  // Формируем иерархический список: родительская задача, затем её подзадачи
+  const result: Task[] = [];
+  for (const parentTask of parentTasks) {
+    result.push(parentTask);
+    // Добавляем подзадачи этой родительской задачи
+    const subtasks = subtasksMap.get(parentTask.id) || [];
+    subtasks.sort((a, b) => a.id - b.id);
+    result.push(...subtasks);
+  }
+
+  return result;
 }
 
 /**

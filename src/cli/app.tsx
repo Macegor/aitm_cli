@@ -90,6 +90,10 @@ export default function App({ command = 'view', args = [] }: AppProps) {
           onAddTask={() => setView('form')}
           onSearch={() => setView('search')}
           onTags={() => setView('tags')}
+          onEdit={(id) => {
+            setSelectedTaskId(id);
+            setView('form');
+          }}
         />
       );
 

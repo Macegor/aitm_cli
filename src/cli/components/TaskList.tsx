@@ -6,6 +6,7 @@ import { Box, Text, useInput } from 'ink';
 import SelectInput from 'ink-select-input';
 import * as taskService from '../../services/task-service.js';
 import { Task } from '../../models/task.js';
+import { normalizeInput } from '../../utils/keyboard-mapper.js';
 
 interface TaskListProps {
   aitmPath: string;
@@ -13,6 +14,7 @@ interface TaskListProps {
   onAddTask: () => void;
   onSearch: () => void;
   onTags: () => void;
+  onEdit?: (id: number) => void;
 }
 
 export default function TaskList({
@@ -21,6 +23,7 @@ export default function TaskList({
   onAddTask,
   onSearch,
   onTags,
+  onEdit,
 }: TaskListProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,12 +45,17 @@ export default function TaskList({
   }
 
   useInput((input, key) => {
-    if (input === 'a') {
+    const normalizedInput = normalizeInput(input);
+    if (normalizedInput === 'a') {
       onAddTask();
-    } else if (input === 's') {
+    } else if (normalizedInput === 's') {
       onSearch();
-    } else if (input === 't') {
+    } else if (normalizedInput === 't') {
       onTags();
+    } else if (normalizedInput === 'u' && onEdit) {
+      // Обновление задачи - нужно выбрать задачу из списка
+      // Пока просто перезагружаем список
+      loadTasks();
     }
   });
 
@@ -60,9 +68,13 @@ export default function TaskList({
   }
 
   const items = tasks.map((task) => {
-    const statusIcon = task.status === 'Завершена' ? '✓' : task.status === 'В работе' ? '◐' : '○';
+    const isSubtask = task.parentTaskId !== undefined;
+    const prefix = isSubtask ? '  └─ ' : '';
+    // Формат: [P1] [статус] [ID] название
+    const label = `${prefix}[P${task.priority}] [${task.status}] [${task.id}] ${task.title}`;
+    
     return {
-      label: `${statusIcon} [${task.id}] ${task.title}`,
+      label,
       value: task.id.toString(),
       task,
     };
@@ -77,7 +89,7 @@ export default function TaskList({
         <Text>Задач не найдено</Text>
         <Box marginTop={1}>
           <Text dimColor>
-            Нажмите 'a' для создания задачи
+            Нажмите 'a(ф)' для создания задачи
           </Text>
         </Box>
       </Box>
@@ -102,7 +114,7 @@ export default function TaskList({
       />
       <Box marginY={1} paddingX={1}>
         <Text dimColor>
-          Горячие клавиши: ↑↓ - навигация, Enter - выбрать, a - добавить, s - поиск, t - теги, q - выход
+          Горячие клавиши: ↑↓ - навигация, Enter - выбрать, a(ф) - добавить, u(г) - обновить, s(ы) - поиск, t(е) - теги, q(й) - выход
         </Text>
       </Box>
     </Box>

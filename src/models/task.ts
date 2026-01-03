@@ -46,6 +46,8 @@ export const TaskSchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().max(5000),
   status: StatusSchema,
+  priority: z.number().int().min(1).max(4).default(4), // 1 - самый важный, 4 - самый не нужный
+  parentTaskId: z.number().int().positive().optional(), // ID родительской задачи для подзадач
   tagIds: z.array(z.number().int().positive()), // массив ID тегов
   subtasks: z.array(SubtaskSchema),
   history: z.array(HistoryEntrySchema),

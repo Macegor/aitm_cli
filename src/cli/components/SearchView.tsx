@@ -7,6 +7,7 @@ import TextInput from 'ink-text-input';
 import SelectInput from 'ink-select-input';
 import * as searchService from '../../services/search-service.js';
 import { Task } from '../../models/task.js';
+import { normalizeInput } from '../../utils/keyboard-mapper.js';
 
 interface SearchViewProps {
   aitmPath: string;
@@ -43,7 +44,8 @@ export default function SearchView({
   }
 
   useInput((input, key) => {
-    if (input === 'q' || key.escape) {
+    const normalizedInput = normalizeInput(input);
+    if (normalizedInput === 'q' || key.escape) {
       onBack();
     }
   });
@@ -110,7 +112,7 @@ export default function SearchView({
       )}
 
       <Box marginTop={1} paddingX={1}>
-        <Text dimColor>q - назад</Text>
+        <Text dimColor>q(й) - назад</Text>
       </Box>
     </Box>
   );

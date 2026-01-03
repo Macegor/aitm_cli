@@ -31,6 +31,11 @@ export const addHistoryEntryTool: Tool = {
         type: 'string',
         description: 'Текст записи истории',
       },
+      agentType: {
+        type: 'string',
+        enum: ['manager', 'architect', 'developer', 'reviewer'],
+        description: 'Тип агента, создавшего запись',
+      },
       tagNames: {
         type: 'array',
         items: { type: 'string' },
@@ -92,6 +97,11 @@ export const updateHistoryEntryTool: Tool = {
         type: 'string',
         description: 'Новый текст записи',
       },
+      agentType: {
+        type: 'string',
+        enum: ['manager', 'architect', 'developer', 'reviewer'],
+        description: 'Тип агента, создавшего запись',
+      },
       tagNames: {
         type: 'array',
         items: { type: 'string' },
@@ -125,9 +135,10 @@ export async function handleHistoryTool(
 
   switch (name) {
     case 'add_history_entry': {
-      const { taskId, text, tagNames, files } = args as {
+      const { taskId, text, agentType, tagNames, files } = args as {
         taskId: number;
         text: string;
+        agentType?: 'manager' | 'architect' | 'developer' | 'reviewer';
         tagNames?: string[];
         files?: Array<{ path: string; comment: string }>;
       };
@@ -148,6 +159,7 @@ export async function handleHistoryTool(
         tagIds,
         files: (files || []) as FileReference[],
         timestamp: new Date().toISOString(),
+        agentType,
       };
 
       const updatedTask = await taskService.updateTask(aitmPath, taskId, {
@@ -179,10 +191,11 @@ export async function handleHistoryTool(
     }
 
     case 'update_history_entry': {
-      const { taskId, entryIndex, text, tagNames, files } = args as {
+      const { taskId, entryIndex, text, agentType, tagNames, files } = args as {
         taskId: number;
         entryIndex: number;
         text?: string;
+        agentType?: 'manager' | 'architect' | 'developer' | 'reviewer';
         tagNames?: string[];
         files?: Array<{ path: string; comment: string }>;
       };
@@ -208,6 +221,7 @@ export async function handleHistoryTool(
         tagIds,
         files: files !== undefined ? (files as FileReference[]) : entry.files,
         timestamp: entry.timestamp, // Сохраняем оригинальный timestamp
+        agentType: agentType !== undefined ? agentType : entry.agentType,
       };
 
       const updatedHistory = [...task.history];

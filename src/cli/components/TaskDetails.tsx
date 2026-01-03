@@ -7,6 +7,7 @@ import * as taskService from '../../services/task-service.js';
 import * as tagService from '../../services/tag-service.js';
 import { Task } from '../../models/task.js';
 import { Tag } from '../../models/tag.js';
+import { normalizeInput } from '../../utils/keyboard-mapper.js';
 
 interface TaskDetailsProps {
   aitmPath: string;
@@ -50,9 +51,10 @@ export default function TaskDetails({
   }
 
   useInput((input, key) => {
-    if (input === 'q' || key.escape) {
+    const normalizedInput = normalizeInput(input);
+    if (normalizedInput === 'q' || key.escape) {
       onBack();
-    } else if (input === 'e') {
+    } else if (normalizedInput === 'e') {
       onEdit(taskId);
     }
   });
@@ -83,6 +85,24 @@ export default function TaskDetails({
     'Отменена': 'red',
   };
 
+  const priorityColors: Record<number, string> = {
+    1: 'red',
+    2: 'yellow',
+    3: 'blue',
+    4: 'gray',
+  };
+
+  const getPriorityColor = (priority: number): string => {
+    return priorityColors[priority] || 'white';
+  };
+
+  const agentTypeLabels: Record<string, string> = {
+    'manager': 'Менеджер',
+    'architect': 'Архитектор',
+    'developer': 'Разработчик',
+    'reviewer': 'Ревьюер',
+  };
+
   return (
     <Box flexDirection="column" padding={1}>
       <Box borderStyle="round" borderColor="cyan" paddingX={1} marginBottom={1}>
@@ -98,6 +118,10 @@ export default function TaskDetails({
         <Text>
           <Text bold>Статус:</Text>{' '}
           <Text color={statusColors[task.status] || 'white'}>{task.status}</Text>
+        </Text>
+        <Text>
+          <Text bold>Приоритет:</Text>{' '}
+          <Text color={getPriorityColor(task.priority)}>P{task.priority}</Text>
         </Text>
         <Text>
           <Text bold>Название:</Text> {task.title}
@@ -139,6 +163,7 @@ export default function TaskDetails({
             {task.history.slice(-5).reverse().map((entry, idx) => (
               <Box key={idx} marginTop={1} paddingLeft={2} borderStyle="single">
                 <Text dimColor>
+                  {entry.agentType ? `[${agentTypeLabels[entry.agentType] || entry.agentType}] ` : ''}
                   {new Date(entry.timestamp).toLocaleString('ru-RU')}
                 </Text>
                 <Text>{entry.text}</Text>
@@ -155,7 +180,7 @@ export default function TaskDetails({
 
       <Box marginTop={1} paddingX={1}>
         <Text dimColor>
-          Горячие клавиши: e - редактировать, q - назад
+          Горячие клавиши: e(у) - редактировать, q(й) - назад
         </Text>
       </Box>
     </Box>

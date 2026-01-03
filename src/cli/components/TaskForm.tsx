@@ -9,6 +9,7 @@ import * as taskService from '../../services/task-service.js';
 import * as tagService from '../../services/tag-service.js';
 import { Task, TaskType, Status } from '../../models/task.js';
 import { Tag } from '../../models/tag.js';
+import { normalizeInput } from '../../utils/keyboard-mapper.js';
 
 interface TaskFormProps {
   aitmPath: string;
@@ -17,7 +18,7 @@ interface TaskFormProps {
   onCancel: () => void;
 }
 
-type FormStep = 'type' | 'title' | 'description' | 'status' | 'tags' | 'done';
+type FormStep = 'type' | 'title' | 'description' | 'status' | 'priority' | 'tags' | 'done';
 
 const taskTypes: Array<{ label: string; value: TaskType }> = [
   { label: 'Epic - глобальная задача', value: 'epic' },
@@ -35,11 +36,19 @@ const statuses: Array<{ label: string; value: Status }> = [
   { label: 'Отменена', value: 'Отменена' },
 ];
 
+const priorities: Array<{ label: string; value: number }> = [
+  { label: 'P1 - Самый важный', value: 1 },
+  { label: 'P2 - Важный', value: 2 },
+  { label: 'P3 - Средний', value: 3 },
+  { label: 'P4 - Низкий (по умолчанию)', value: 4 },
+];
+
 export default function TaskForm({ aitmPath, taskId, onSave, onCancel }: TaskFormProps) {
   const [step, setStep] = useState<FormStep>('type');
   const [task, setTask] = useState<Partial<Task>>({
     type: 'task',
     status: 'Запланирована',
+    priority: 4,
     tagIds: [],
     subtasks: [],
     history: [],
@@ -95,7 +104,8 @@ export default function TaskForm({ aitmPath, taskId, onSave, onCancel }: TaskFor
   }
 
   useInput((input, key) => {
-    if (input === 'q' || key.escape) {
+    const normalizedInput = normalizeInput(input);
+    if (normalizedInput === 'q' || key.escape) {
       onCancel();
     }
   });
@@ -178,6 +188,25 @@ export default function TaskForm({ aitmPath, taskId, onSave, onCancel }: TaskFor
               initialIndex={statuses.findIndex((s) => s.value === task.status)}
               onSelect={(item) => {
                 setTask({ ...task, status: item.value });
+                setStep('priority');
+              }}
+            />
+          </Box>
+        );
+
+      case 'priority':
+        return (
+          <Box flexDirection="column">
+            <Box marginBottom={1}>
+              <Text bold>
+                Выберите приоритет:
+              </Text>
+            </Box>
+            <SelectInput
+              items={priorities}
+              initialIndex={priorities.findIndex((p) => p.value === (task.priority || 4))}
+              onSelect={(item) => {
+                setTask({ ...task, priority: item.value });
                 setStep('tags');
               }}
             />
@@ -240,7 +269,7 @@ export default function TaskForm({ aitmPath, taskId, onSave, onCancel }: TaskFor
       </Box>
       {renderStep()}
       <Box marginTop={1} paddingX={1}>
-        <Text dimColor>q - отмена</Text>
+        <Text dimColor>q(й) - отмена</Text>
       </Box>
     </Box>
   );

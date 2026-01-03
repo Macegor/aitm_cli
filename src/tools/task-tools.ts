@@ -41,6 +41,16 @@ export const createTaskTool: Tool = {
         enum: ['Запланирована', 'В работе', 'Ревью', 'Проверка', 'Ожидает', 'Завершена', 'Отменена'],
         description: 'Статус задачи',
       },
+      priority: {
+        type: 'number',
+        minimum: 1,
+        maximum: 4,
+        description: 'Приоритет задачи (1 - самый важный, 4 - самый не нужный)',
+      },
+      parentTaskId: {
+        type: 'number',
+        description: 'ID родительской задачи (для создания подзадачи)',
+      },
       tagIds: {
         type: 'array',
         items: { type: 'number' },
@@ -56,7 +66,7 @@ export const createTaskTool: Tool = {
  */
 export const updateTaskTool: Tool = {
   name: 'update_task',
-  description: 'Обновляет существующую задачу',
+  description: 'Обновляет существующую задачу (history, files, subtasks управляются только через специальные MCP инструменты)',
   inputSchema: {
     type: 'object',
     properties: {
@@ -81,6 +91,12 @@ export const updateTaskTool: Tool = {
         type: 'string',
         enum: ['Запланирована', 'В работе', 'Ревью', 'Проверка', 'Ожидает', 'Завершена', 'Отменена'],
         description: 'Статус задачи',
+      },
+      priority: {
+        type: 'number',
+        minimum: 1,
+        maximum: 4,
+        description: 'Приоритет задачи (1 - самый важный, 4 - самый не нужный)',
       },
       tagIds: {
         type: 'array',

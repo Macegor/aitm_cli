@@ -24,6 +24,7 @@ export const HistoryEntrySchema = z.object({
   tagIds: z.array(z.number().int().positive()), // массив ID тегов
   files: z.array(FileReferenceSchema),
   timestamp: z.string().datetime(), // ISO 8601
+  agentType: z.enum(['manager', 'architect', 'developer', 'reviewer']).optional(), // тип агента, создавшего запись
 });
 
 /**
