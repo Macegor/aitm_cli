@@ -6,6 +6,7 @@ import * as taskService from '../services/task-service.js';
 import * as searchService from '../services/search-service.js';
 import { TaskType, Status } from '../models/task.js';
 import { getOrCreateAITMPath } from '../utils/path-resolver.js';
+import { handleHistoryTool } from './history-tools.js';
 
 /**
  * Получает путь к .aitm папке
@@ -56,6 +57,10 @@ export const createTaskTool: Tool = {
         items: { type: 'number' },
         description: 'Массив ID тегов',
       },
+      currentPlan: {
+        type: 'string',
+        description: 'Текущий план реализации (заполняет архитектор)',
+      },
     },
     required: ['title'],
   },
@@ -102,6 +107,10 @@ export const updateTaskTool: Tool = {
         type: 'array',
         items: { type: 'number' },
         description: 'Массив ID тегов',
+      },
+      currentPlan: {
+        type: 'string',
+        description: 'Текущий план реализации (заполняет архитектор)',
       },
     },
     required: ['id'],
@@ -199,6 +208,28 @@ export const searchTasksTool: Tool = {
 };
 
 /**
+ * Инструмент превращения задачи в подзадачу
+ */
+export const makeTaskSubtaskTool: Tool = {
+  name: 'make_task_subtask',
+  description: 'Превращает задачу в подзадачу указанной родительской задачи',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      taskId: {
+        type: 'number',
+        description: 'ID задачи для превращения в подзадачу',
+      },
+      parentTaskId: {
+        type: 'number',
+        description: 'ID родительской задачи',
+      },
+    },
+    required: ['taskId', 'parentTaskId'],
+  },
+};
+
+/**
  * Обработчик инструментов задач
  */
 export async function handleTaskTool(
@@ -241,6 +272,24 @@ export async function handleTaskTool(
       return await searchService.search(aitmPath, query, { caseSensitive, limit });
     }
 
+    case 'make_task_subtask': {
+      const { taskId, parentTaskId } = args as {
+        taskId: number;
+        parentTaskId: number;
+      };
+      const updatedTask = await taskService.makeTaskSubtask(aitmPath, taskId, parentTaskId);
+      
+      // Автоматически добавляем запись в историю задачи
+      await handleHistoryTool('add_history_entry', {
+        taskId,
+        text: `Задача превращена в подзадачу задачи #${parentTaskId}`,
+        tagNames: ['система', 'подзадачи'],
+        files: [],
+      });
+      
+      return updatedTask;
+    }
+
     default:
       throw new Error(`Неизвестный инструмент: ${name}`);
   }
@@ -256,5 +305,6 @@ export const taskTools: Tool[] = [
   listTasksTool,
   deleteTaskTool,
   searchTasksTool,
+  makeTaskSubtaskTool,
 ];
 

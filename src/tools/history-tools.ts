@@ -172,11 +172,11 @@ export async function handleHistoryTool(
         agentType,
       };
 
-      const updatedTask = await taskService.updateTask(aitmPath, taskId, {
+      await taskService.updateTask(aitmPath, taskId, {
         history: [...task.history, historyEntry],
       });
 
-      return updatedTask;
+      return { success: true, message: 'Запись успешно добавлена' };
     }
 
     case 'get_task_history': {

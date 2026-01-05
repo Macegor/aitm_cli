@@ -225,6 +225,12 @@ export default function TaskDetails({
             <Text>{task.description}</Text>
           </Box>
         )}
+        {task.currentPlan && (
+          <Box marginTop={1}>
+            <Text bold>Текущий план:</Text>
+            <Text>{task.currentPlan}</Text>
+          </Box>
+        )}
         {tags.length > 0 && (
           <Box marginTop={1}>
             <Text bold>Теги:</Text>

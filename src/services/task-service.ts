@@ -56,6 +56,7 @@ export async function createTask(
     subtasks: data.subtasks || [],
     history: data.history || [],
     files: data.files || [],
+    currentPlan: data.currentPlan,
     createdAt: now,
     updatedAt: now,
   };
@@ -313,5 +314,110 @@ export async function getTasksByTag(
   tagId: number
 ): Promise<Task[]> {
   return await listTasks(aitmPath, { tagIds: [tagId] });
+}
+
+/**
+ * Проверяет наличие циклических зависимостей при превращении задачи в подзадачу
+ * @param aitmPath - путь к папке .aitm
+ * @param taskId - ID задачи, которую превращают в подзадачу
+ * @param parentTaskId - ID родительской задачи
+ * @returns true если обнаружен цикл, false если циклов нет
+ */
+export async function checkCircularDependency(
+  aitmPath: string,
+  taskId: number,
+  parentTaskId: number
+): Promise<boolean> {
+  // Если родительская задача является подзадачей текущей задачи - это цикл
+  let currentParentId: number | undefined = parentTaskId;
+  const visitedIds = new Set<number>([taskId]); // Начинаем с текущей задачи
+
+  // Рекурсивно проверяем всю цепочку родителей
+  while (currentParentId !== undefined) {
+    // Если родитель уже был посещен - обнаружен цикл
+    if (visitedIds.has(currentParentId)) {
+      return true;
+    }
+
+    visitedIds.add(currentParentId);
+
+    // Получаем родительскую задачу
+    const parentTask = await jsonStorage.readTask(aitmPath, currentParentId);
+    if (!parentTask) {
+      break; // Родитель не найден, циклов нет
+    }
+
+    // Переходим к следующему родителю
+    currentParentId = parentTask.parentTaskId;
+  }
+
+  return false; // Циклов не обнаружено
+}
+
+/**
+ * Превращает задачу в подзадачу указанной родительской задачи
+ * @param aitmPath - путь к папке .aitm
+ * @param taskId - ID задачи для превращения в подзадачу
+ * @param parentTaskId - ID родительской задачи
+ * @returns обновленная задача
+ */
+export async function makeTaskSubtask(
+  aitmPath: string,
+  taskId: number,
+  parentTaskId: number
+): Promise<Task> {
+  // 1. Проверяем существование текущей задачи
+  const task = await jsonStorage.readTask(aitmPath, taskId);
+  if (!task) {
+    throw new Error(`Задача с ID ${taskId} не найдена`);
+  }
+
+  // 2. Проверяем существование родительской задачи
+  const parentTask = await jsonStorage.readTask(aitmPath, parentTaskId);
+  if (!parentTask) {
+    throw new Error(`Родительская задача с ID ${parentTaskId} не найдена`);
+  }
+
+  // 3. Проверяем циклические зависимости
+  const hasCycle = await checkCircularDependency(aitmPath, taskId, parentTaskId);
+  if (hasCycle) {
+    throw new Error(`Обнаружена циклическая зависимость: задача #${parentTaskId} является подзадачей задачи #${taskId}`);
+  }
+
+  // 4. Если задача уже является подзадачей - сохраняем старый родитель для обновления
+  const oldParentTaskId = task.parentTaskId;
+
+  // 5. Обновляем задачу с новым parentTaskId
+  const updatedTask = await updateTask(aitmPath, taskId, {
+    parentTaskId,
+  });
+
+  // 6. Обновляем массив subtasks родительской задачи
+  const parentSubtasks = [...parentTask.subtasks];
+  const existingSubtaskIndex = parentSubtasks.findIndex((s) => s.id === taskId);
+  if (existingSubtaskIndex === -1) {
+    // Добавляем подзадачу если её там нет
+    parentSubtasks.push({ id: taskId, title: updatedTask.title });
+  } else {
+    // Обновляем если уже есть (на случай изменения названия)
+    parentSubtasks[existingSubtaskIndex] = { id: taskId, title: updatedTask.title };
+  }
+  await updateTask(aitmPath, parentTaskId, {
+    subtasks: parentSubtasks,
+  });
+
+  // 7. Если у задачи был старый родитель - удаляем её из массива subtasks старого родителя
+  if (oldParentTaskId) {
+    const oldParentTask = await jsonStorage.readTask(aitmPath, oldParentTaskId);
+    if (oldParentTask) {
+      const oldParentSubtasks = oldParentTask.subtasks.filter((s) => s.id !== taskId);
+      await updateTask(aitmPath, oldParentTaskId, {
+        subtasks: oldParentSubtasks,
+      });
+    }
+  }
+
+  // 8. Возвращаем обновленную задачу
+  return updatedTask;
 }
 

@@ -128,22 +128,6 @@ export default function TaskList({
   // Добавляем информацию о текущей странице
   headerParts.push(`Страница ${currentPage}/${totalPages}`);
 
-  if (items.length === 0) {
-    return (
-      <Box flexDirection="column" padding={1}>
-        <Text bold color="cyan">
-          AITM Task Tracker
-        </Text>
-        <Text>Задач не найдено</Text>
-        <Box marginTop={1}>
-          <Text dimColor>
-            Нажмите 'a(ф)' для создания задачи
-          </Text>
-        </Box>
-      </Box>
-    );
-  }
-
   return (
     <Box flexDirection="column" padding={1}>
       <Box borderStyle="round" borderColor="cyan" paddingX={1} marginBottom={1}>
@@ -160,6 +144,11 @@ export default function TaskList({
           }
         }}
       />
+      {items.length === 0 && (
+        <Box marginTop={1}>
+          <Text>Задач не найдено</Text>
+        </Box>
+      )}
       <Box marginY={1} paddingX={1}>
         <Text dimColor>
           Горячие клавиши: ↑↓ - навигация по списку, ← → - переключение страниц, Enter - выбрать задачу, a(ф) - добавить задачу, u(г) - обновить список, s(ы) - поиск, t(е) - управление тегами, c(с) - {showCompleted ? 'скрыть' : 'показать'} завершенные задачи, q(й) - выход

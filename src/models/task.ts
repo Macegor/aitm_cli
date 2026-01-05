@@ -52,6 +52,7 @@ export const TaskSchema = z.object({
   subtasks: z.array(SubtaskSchema),
   history: z.array(HistoryEntrySchema),
   files: z.array(FileReferenceSchema),
+  currentPlan: z.string().optional(), // текущий план реализации (заполняет архитектор)
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
