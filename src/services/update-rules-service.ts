@@ -1,14 +1,14 @@
 /**
  * Сервис для обновления правил и промптов
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { getPackagePromptsPath } from '../utils/path-resolver.js';
 
 /**
  * Список файлов промптов ролей для копирования
  */
-const ROLE_PROMPTS = ['architect.md', 'developer.md', 'manager.md', 'reviewer.md'];
+const ROLE_PROMPTS = ['analyst.md', 'developer.md', 'manager.md', 'reviewer.md'];
 
 /**
  * Копирует файлы промптов ролей из папки prompts пакета в .cursor/commands проекта
@@ -33,6 +33,16 @@ export function copyRolePrompts(projectRoot: string = process.cwd()): void {
       }
     } catch (error) {
       throw new Error(`Не удалось создать директорию ${commandsDir}. Проверьте права на запись: ${error instanceof Error ? error.message : String(error)}`);
+    }
+
+    // Удаляем устаревший architect.md если он существует
+    const architectPath = join(commandsDir, 'architect.md');
+    if (existsSync(architectPath)) {
+      try {
+        unlinkSync(architectPath);
+      } catch (error) {
+        throw new Error(`Не удалось удалить файл ${architectPath}: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
 
     // Копируем каждый файл промпта роли

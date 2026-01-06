@@ -1,7 +1,7 @@
 /**
  * Сервис для инициализации проекта AITM
  */
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, unlinkSync } from 'fs';
 import { join, resolve } from 'path';
 import { getOrCreateAITMPath } from '../utils/path-resolver.js';
 import { readConfig, writeConfig } from '../storage/config-storage.js';
@@ -189,6 +189,18 @@ export async function init(projectRoot: string = process.cwd()): Promise<void> {
 
     // Шаг 3: Выполняем обновление правил (аналогично команде updaterules)
     updateRules(projectRoot);
+
+    // Шаг 4: Удаляем устаревший architect.md если он существует
+    const architectPath = join(projectRoot, '.cursor', 'commands', 'architect.md');
+    if (existsSync(architectPath)) {
+      try {
+        unlinkSync(architectPath);
+      } catch (error) {
+        throw new Error(
+          `Не удалось удалить файл ${architectPath}: ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+    }
   } catch (error) {
     if (error instanceof Error) {
       throw error;
