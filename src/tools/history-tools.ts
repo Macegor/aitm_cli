@@ -54,7 +54,7 @@ export const addHistoryEntryTool: Tool = {
         description: 'Массив файлов',
       },
     },
-    required: ['taskId', 'text'],
+    required: ['taskId', 'text', 'agentType'],
   },
 };
 
@@ -148,7 +148,7 @@ export async function handleHistoryTool(
       const { taskId, text, agentType, tagNames, files } = args as {
         taskId: number;
         text: string;
-        agentType?: 'manager' | 'architect' | 'developer' | 'reviewer';
+        agentType: 'manager' | 'architect' | 'developer' | 'reviewer';
         tagNames?: string[];
         files?: Array<{ path: string; comment: string }>;
       };

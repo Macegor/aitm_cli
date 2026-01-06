@@ -221,7 +221,7 @@ export default function TaskDetails({
         </Text>
         {task.description && (
           <Box marginTop={1}>
-            <Text bold>Описание:</Text>
+            <Text bold>Описание: </Text>
             <Text>{task.description}</Text>
           </Box>
         )}
@@ -266,12 +266,18 @@ export default function TaskDetails({
                 История ({historyTotal} {historyTotal === 1 ? 'запись' : historyTotal < 5 ? 'записи' : 'записей'}, страница {historyPage} из {totalPages}):
               </Text>
               {reversedHistory.map((entry, idx) => (
-                <Box key={idx} marginTop={1} paddingLeft={2} borderStyle="single">
-                  <Text dimColor>
-                    {entry.agentType ? `[${agentTypeLabels[entry.agentType] || entry.agentType}] ` : ''}
-                    {new Date(entry.timestamp).toLocaleString('ru-RU')}
-                  </Text>
-                  <Text>{entry.text}</Text>
+                <Box key={idx} marginTop={1} borderStyle="single" flexDirection="column">
+                  <Box flexDirection="row" justifyContent="space-between">
+                    <Text dimColor>
+                      {new Date(entry.timestamp).toLocaleString('ru-RU')}
+                    </Text>
+                    <Text dimColor>
+                      {entry.agentType ? (agentTypeLabels[entry.agentType] || entry.agentType) : ''}
+                    </Text>
+                  </Box>
+                  <Box justifyContent="center">
+                    <Text>{entry.text}</Text>
+                  </Box>
                   {entry.tagIds && entry.tagIds.length > 0 && (() => {
                     const entryTags = entry.tagIds
                       .map((id) => historyTagsMap.get(id))

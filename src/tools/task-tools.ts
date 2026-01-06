@@ -283,6 +283,7 @@ export async function handleTaskTool(
       await handleHistoryTool('add_history_entry', {
         taskId,
         text: `Задача превращена в подзадачу задачи #${parentTaskId}`,
+        agentType: 'manager',
         tagNames: ['система', 'подзадачи'],
         files: [],
       });
