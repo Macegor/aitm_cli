@@ -47,7 +47,7 @@ MCP сервер запускается автоматически при нас
 ```json
 {
   "mcpServers": {
-    "aitm-task-tracker": {
+    "aitm": {
       "command": "aitm-mcp",
       "env": {
         "TASKS_DIR": "/path/to/project/.aitm"
